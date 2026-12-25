@@ -1,9 +1,9 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { gql, money, shortDate, session } from '@/lib/api';
-import { liveClient } from '@/lib/live';
+import { useLiveOrders } from '@/lib/live';
 import { Badge, Card, Empty, SectionTitle, Spinner, StatusPill } from '@/components/ui';
 import { CategoryDonut, RevenueBars } from '@/components/charts';
 import { Icon } from '@/components/icons';
@@ -49,31 +49,21 @@ export default function DashboardPage() {
   const [live, setLive] = useState<any[]>([]);
   const me = useMemo(() => (typeof window === 'undefined' ? null : session.get()), []);
 
-  useEffect(() => {
+  const load = useCallback(() => {
     gql(DASHBOARD)
-      .then(setData)
+      .then((next) => {
+        setData(next);
+        setLive((next.orders?.nodes ?? []).slice(0, 4));
+      })
       .catch((err) => setError(err.message));
   }, []);
 
-  // Live orders straight from the GraphQL subscription.
   useEffect(() => {
-    if (!me) return;
-    let dispose: (() => void) | undefined;
-    void liveClient().then((client) =>
-      client.subscribe(
-        { query: `subscription { orderCreated { id number customerName totalCents status } }` },
-        {
-          next: (value: any) => {
-            const order = value.data?.orderCreated;
-            if (order) setLive((current) => [order, ...current].slice(0, 4));
-          },
-          error: () => undefined,
-          complete: () => undefined,
-        },
-      ),
-    );
-    return () => dispose?.();
-  }, [me]);
+    load();
+  }, [load]);
+
+  // GraphQL subscription where the host supports websockets, polling where it does not.
+  const liveMode = useLiveOrders(load);
 
   if (error) {
     return <div className="rounded-2xl border border-negative/30 bg-negative/10 p-4 text-sm text-negative">{error}</div>;
@@ -207,7 +197,9 @@ export default function DashboardPage() {
         </Card>
 
         <Card className="xl:col-span-12">
-          <SectionTitle hint="live · GraphQL subscription">Order stream</SectionTitle>
+          <SectionTitle hint={liveMode === 'subscription' ? 'live · GraphQL subscription' : 'live · polling'}>
+            Order stream
+          </SectionTitle>
           {live.length === 0 ? (
             <p className="text-xs text-muted">
               Waiting for a new order… open this page in two tabs and create an order in one of them.

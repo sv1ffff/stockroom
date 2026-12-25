@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { gql, money, shortDate } from '@/lib/api';
-import { liveClient } from '@/lib/live';
+import { useLiveOrders } from '@/lib/live';
 import { Card, Empty, Spinner, StatusPill } from '@/components/ui';
 import { Icon } from '@/components/icons';
 
@@ -52,16 +52,7 @@ export default function OrdersPage() {
     void load();
   }, [load, bump]);
 
-  useEffect(() => {
-    let dispose: (() => void) | undefined;
-    void liveClient().then((client) =>
-      client.subscribe(
-        { query: `subscription { orderCreated { id number } }` },
-        { next: () => setBump((value) => value + 1), error: () => undefined, complete: () => undefined },
-      ),
-    );
-    return () => dispose?.();
-  }, []);
+  useLiveOrders(() => setBump((value) => value + 1));
 
   const counts = useMemo(() => {
     const map = new Map<string, number>();

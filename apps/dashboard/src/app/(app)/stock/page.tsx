@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { gql } from '@/lib/api';
-import { liveClient } from '@/lib/live';
+import { useLiveOrders } from '@/lib/live';
 import { Card, Empty, SectionTitle, Spinner } from '@/components/ui';
 
 const LEVELS = `query Levels($lowStockOnly: Boolean) {
@@ -36,16 +36,7 @@ export default function StockPage() {
     void load();
   }, [load, bump]);
 
-  useEffect(() => {
-    let dispose: (() => void) | undefined;
-    void liveClient().then((client) =>
-      client.subscribe(
-        { query: `subscription { stockChanged { variantId stockOnHand lowStock } }` },
-        { next: () => setBump((value) => value + 1), error: () => undefined, complete: () => undefined },
-      ),
-    );
-    return () => dispose?.();
-  }, []);
+  useLiveOrders(() => setBump((value) => value + 1));
 
   const restock = async (variantId: string) => {
     const raw = window.prompt('How many units arrived?');
