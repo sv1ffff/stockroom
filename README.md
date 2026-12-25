@@ -5,6 +5,7 @@ Inventory and orders for small shops: one API that owns stock, a ledger that exp
 ![Dashboard](docs/screenshots/dashboard.png)
 
 **Live demo:** https://stockroom.saiff.cyou — sign in with `owner@nahas.test` / `stockroom123`.
+The API behind it runs at https://stockroom-api-two.vercel.app (health: [/health](https://stockroom-api-two.vercel.app/health)).
 
 ## What it does
 
@@ -148,11 +149,38 @@ Errors carry a stable code in `extensions.code`: `UNAUTHENTICATED`, `FORBIDDEN`,
 | --- | --- |
 | ![Products](docs/screenshots/products.png) | ![Mobile](docs/screenshots/dashboard-mobile.png) |
 
+## Deploy
+
+The demo above runs on free tiers, with the API as a serverless function:
+
+| Piece | Where | Notes |
+| --- | --- | --- |
+| Postgres | Neon | `prisma migrate deploy` + `npm run seed` once |
+| Redis | Upstash | TLS URL (`rediss://…`) |
+| API | Vercel (`apps/api`) | `api/index.js` mounts the Nest app on Express per cold start |
+| Dashboard | Cloudflare Pages | static export, API URL read from `/config.json` |
+
+```bash
+cd apps/api
+vercel link --project stockroom-api
+vercel env add DATABASE_URL production   # same for REDIS_URL and the two JWT secrets
+vercel deploy --prod
+```
+
+**Subscriptions on a serverless host:** `graphql-ws` needs a long-lived connection, which a
+serverless function does not hold, so the deployed demo keeps the same screens live by polling
+every three seconds (`useLiveOrders` in `apps/dashboard/src/lib/live.ts`). The real subscription
+path — Redis pub/sub to `graphql-ws` — is what runs locally and in Docker, and the e2e suite
+covers it. Add `?live=poll` to any dashboard URL to force the polling path.
+
+Render's free web service now asks for a card at creation, so it is not part of this setup.
+
 ## Notes and limits
 
 - Stock is reserved when the order is created, not when it ships; cancelling an order returns it with a `RETURN` movement.
 - Access tokens carry the role, so a role change takes effect on the next sign-in.
 - The dashboard is a static export: it talks to the API directly from the browser, which is why the API allows CORS.
+- On the Vercel demo the live feed polls instead of holding a websocket; see [Deploy](#deploy).
 - `prisma/seed.ts` is deterministic — the same demo data every run.
 
 See [docs/HOW-IT-WORKS.md](docs/HOW-IT-WORKS.md) for the request walkthroughs and [docs/INTERVIEW.md](docs/INTERVIEW.md) for the questions this project invites.

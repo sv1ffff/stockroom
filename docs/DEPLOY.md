@@ -1,12 +1,13 @@
 # Deploy notes
 
-The API needs three free services. None of them require a card; if one asks for one, stop and pick another provider.
+The API needs a Postgres, a Redis and somewhere to run Node. The setup below uses free tiers only; if a provider asks for a card, pick another one.
 
 | Piece | Provider | Free tier |
 | --- | --- | --- |
 | Postgres | [Neon](https://neon.tech) | 0.5 GB, one project |
 | Redis | [Upstash](https://upstash.com) | 10k commands/day, one database |
-| API (Docker) | [Render](https://render.com) | free web service, sleeps after inactivity |
+| API (Docker) | anywhere that runs a container | the image is published to `ghcr.io/sv1ffff/stockroom/api` |
+| API (serverless) | [Vercel](https://vercel.com) | Hobby plan, no card |
 | Dashboard | Cloudflare Pages | static, unlimited requests |
 
 ## 1. Postgres — Neon
@@ -26,13 +27,33 @@ DATABASE_URL="<neon-url>" npm run seed
 
 1. Create a database, open the **Connect** panel and copy the TLS URL: `rediss://default:<password>@<name>.upstash.io:6379`.
 
-## 3. API — Render
+## 3a. API — Vercel (what the demo runs)
 
-1. New → Blueprint → point it at this repository. `render.yaml` at the root describes the service.
-2. Set `DATABASE_URL` and `REDIS_URL` from steps 1 and 2.
-3. Deploy. The service builds `apps/api/Dockerfile` and health-checks `/health`.
+```bash
+cd apps/api
+vercel link --project stockroom-api
+vercel env add DATABASE_URL production    # repeat for REDIS_URL, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET
+vercel deploy --prod
+```
 
-Free instances sleep after ~15 minutes without traffic; the first request afterwards takes a few seconds.
+`vercel.json` points every path at `api/index.js`, which boots the Nest application on Express
+once per cold start; `vercel-build` runs `prisma generate` and `nest build` first. Health check:
+`/health`.
+
+A serverless function cannot hold a `graphql-ws` connection, so the dashboard falls back to
+polling there (see the README's Deploy section). Locally and in Docker the real subscription
+runs.
+
+## 3b. API — any Docker host
+
+```bash
+docker build -t stockroom-api apps/api
+docker run -p 4000:4000 --env-file .env stockroom-api
+```
+
+Or use the published image: `ghcr.io/sv1ffff/stockroom/api:latest`. Health check `/health`.
+
+Render's free web service asks for a card at creation time, which is why it is not listed here.
 
 ## 4. Dashboard — Cloudflare Pages
 

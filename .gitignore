@@ -8,3 +8,7 @@ test/utils/.env.generated
 test/utils/.services.json
 .DS_Store
 apps/api/schema.gql
+.next/
+out/
+*.tsbuildinfo
+.vercel/
