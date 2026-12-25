@@ -1,13 +1,11 @@
 {
-  "version": 2,
-  "builds": [
-    {
-      "src": "api/index.ts",
-      "use": "@vercel/node",
-      "config": {
-        "includeFiles": ["prisma/**", "node_modules/.prisma/**", "node_modules/@prisma/client/**"]
-      }
+  "buildCommand": "npx prisma generate && npm run build",
+  "functions": {
+    "api/index.js": {
+      "memory": 1024,
+      "maxDuration": 30,
+      "includeFiles": "{dist/**,prisma/**,node_modules/.prisma/**,node_modules/@prisma/client/**}"
     }
-  ],
-  "routes": [{ "src": "/(.*)", "dest": "/api/index.ts" }]
+  },
+  "rewrites": [{ "source": "/(.*)", "destination": "/api/index" }]
 }
