@@ -37,11 +37,14 @@ export default function StockPage() {
   }, [load, bump]);
 
   useEffect(() => {
-    const dispose = liveClient().subscribe(
-      { query: `subscription { stockChanged { variantId stockOnHand lowStock } }` },
-      { next: () => setBump((value) => value + 1), error: () => undefined, complete: () => undefined },
+    let dispose: (() => void) | undefined;
+    void liveClient().then((client) =>
+      client.subscribe(
+        { query: `subscription { stockChanged { variantId stockOnHand lowStock } }` },
+        { next: () => setBump((value) => value + 1), error: () => undefined, complete: () => undefined },
+      ),
     );
-    return () => dispose();
+    return () => dispose?.();
   }, []);
 
   const restock = async (variantId: string) => {

@@ -58,18 +58,21 @@ export default function DashboardPage() {
   // Live orders straight from the GraphQL subscription.
   useEffect(() => {
     if (!me) return;
-    const dispose = liveClient().subscribe(
-      { query: `subscription { orderCreated { id number customerName totalCents status } }` },
-      {
-        next: (value: any) => {
-          const order = value.data?.orderCreated;
-          if (order) setLive((current) => [order, ...current].slice(0, 4));
+    let dispose: (() => void) | undefined;
+    void liveClient().then((client) =>
+      client.subscribe(
+        { query: `subscription { orderCreated { id number customerName totalCents status } }` },
+        {
+          next: (value: any) => {
+            const order = value.data?.orderCreated;
+            if (order) setLive((current) => [order, ...current].slice(0, 4));
+          },
+          error: () => undefined,
+          complete: () => undefined,
         },
-        error: () => undefined,
-        complete: () => undefined,
-      },
+      ),
     );
-    return () => dispose();
+    return () => dispose?.();
   }, [me]);
 
   if (error) {

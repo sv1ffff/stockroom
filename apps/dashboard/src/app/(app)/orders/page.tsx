@@ -53,11 +53,14 @@ export default function OrdersPage() {
   }, [load, bump]);
 
   useEffect(() => {
-    const dispose = liveClient().subscribe(
-      { query: `subscription { orderCreated { id number } }` },
-      { next: () => setBump((value) => value + 1), error: () => undefined, complete: () => undefined },
+    let dispose: (() => void) | undefined;
+    void liveClient().then((client) =>
+      client.subscribe(
+        { query: `subscription { orderCreated { id number } }` },
+        { next: () => setBump((value) => value + 1), error: () => undefined, complete: () => undefined },
+      ),
     );
-    return () => dispose();
+    return () => dispose?.();
   }, []);
 
   const counts = useMemo(() => {

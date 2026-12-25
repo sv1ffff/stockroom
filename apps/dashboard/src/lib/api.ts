@@ -1,4 +1,19 @@
-export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const FALLBACK_URL = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+
+/**
+ * The API URL is read at runtime from /config.json, so the same static build can
+ * be pointed at a local API or a deployed one without rebuilding.
+ */
+let resolved: Promise<string> | null = null;
+
+export function apiUrl(): Promise<string> {
+  if (resolved) return resolved;
+  resolved = fetch('/config.json', { cache: 'no-store' })
+    .then((response) => (response.ok ? response.json() : null))
+    .then((config) => (config?.apiUrl ? String(config.apiUrl) : FALLBACK_URL))
+    .catch(() => FALLBACK_URL);
+  return resolved;
+}
 
 const ACCESS_KEY = 'stockroom.access';
 const REFRESH_KEY = 'stockroom.refresh';
@@ -41,7 +56,8 @@ export class ApiError extends Error {
 
 export async function gql<T = any>(query: string, variables: Record<string, unknown> = {}): Promise<T> {
   const current = session.get();
-  const response = await fetch(`${API_URL}/graphql`, {
+  const base = await apiUrl();
+  const response = await fetch(`${base}/graphql`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
