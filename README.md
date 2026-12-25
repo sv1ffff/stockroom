@@ -4,6 +4,8 @@ Inventory and orders for small shops: one API that owns stock, a ledger that exp
 
 ![Dashboard](docs/screenshots/dashboard.png)
 
+**Live demo:** https://stockroom.saiff.cyou — sign in with `owner@nahas.test` / `stockroom123`.
+
 ## What it does
 
 - **Catalogue** with products, variants, prices and per-variant stock thresholds.
