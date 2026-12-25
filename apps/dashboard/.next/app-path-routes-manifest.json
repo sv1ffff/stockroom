@@ -1,0 +1,9 @@
+{
+  "/_not-found/page": "/_not-found",
+  "/login/page": "/login",
+  "/page": "/",
+  "/(app)/dashboard/page": "/dashboard",
+  "/(app)/orders/page": "/orders",
+  "/(app)/products/page": "/products",
+  "/(app)/stock/page": "/stock"
+}
