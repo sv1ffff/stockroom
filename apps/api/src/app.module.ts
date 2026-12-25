@@ -4,7 +4,6 @@ import { APP_GUARD, APP_PIPE } from '@nestjs/core';
 import { GraphQLModule } from '@nestjs/graphql';
 import { ApolloDriver, ApolloDriverConfig } from '@nestjs/apollo';
 import { JwtService } from '@nestjs/jwt';
-import { join } from 'path';
 import { AuthModule } from './auth/auth.module';
 import { GqlAuthGuard } from './auth/gql-auth.guard';
 import { RateLimitGuard } from './auth/rate-limit.guard';
@@ -30,7 +29,9 @@ import { StockModule } from './stock/stock.module';
       imports: [ConfigModule, AuthModule],
       inject: [ConfigService, JwtService],
       useFactory: (configService: ConfigService, jwt: JwtService) => ({
-        autoSchemaFile: join(process.cwd(), 'schema.gql'),
+        // In memory: the schema is generated once at boot. Writing it to disk
+        // breaks on read-only filesystems such as a serverless host.
+        autoSchemaFile: true,
         sortSchema: true,
         path: '/graphql',
         playground: false,
