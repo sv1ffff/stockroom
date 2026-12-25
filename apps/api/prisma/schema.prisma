@@ -1,0 +1,183 @@
+// Stockroom — inventory & order management for small shops.
+// Every table that holds shop data carries tenantId; tenant isolation is
+// enforced in the service layer and covered by the e2e suite.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  STAFF
+}
+
+enum OrderStatus {
+  PENDING
+  CONFIRMED
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum MovementReason {
+  SALE
+  RESTOCK
+  ADJUSTMENT
+  RETURN
+}
+
+model Tenant {
+  id         String   @id @default(uuid())
+  name       String
+  slug       String   @unique
+  currency   String   @default("EGP")
+  orderSeq   Int      @default(0)
+  createdAt  DateTime @default(now())
+
+  users      User[]
+  products   Product[]
+  variants   Variant[]
+  orders     Order[]
+  movements  StockMovement[]
+  idempotency IdempotencyKey[]
+}
+
+model User {
+  id           String   @id @default(uuid())
+  tenantId     String
+  email        String
+  passwordHash String
+  name         String
+  role         Role     @default(STAFF)
+  createdAt    DateTime @default(now())
+
+  tenant       Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  refreshTokens RefreshToken[]
+
+  @@unique([tenantId, email])
+  @@index([email])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid())
+  userId       String
+  tokenHash    String    @unique
+  expiresAt    DateTime
+  revokedAt    DateTime?
+  createdAt    DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model Product {
+  id          String   @id @default(uuid())
+  tenantId    String
+  sku         String
+  name        String
+  category    String
+  description String?
+  archived    Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variants Variant[]
+
+  @@unique([tenantId, sku])
+  @@index([tenantId, category])
+}
+
+model Variant {
+  id                String   @id @default(uuid())
+  tenantId          String
+  productId         String
+  sku               String
+  name              String
+  priceCents        Int
+  stockOnHand       Int      @default(0)
+  lowStockThreshold Int      @default(5)
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  tenant    Tenant          @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  product   Product         @relation(fields: [productId], references: [id], onDelete: Cascade)
+  orderItems OrderItem[]
+  movements StockMovement[]
+
+  @@unique([tenantId, sku])
+  @@index([productId])
+  @@index([tenantId, stockOnHand])
+}
+
+model Order {
+  id            String      @id @default(uuid())
+  tenantId      String
+  number        Int
+  status        OrderStatus @default(PENDING)
+  customerName  String
+  customerPhone String
+  paymentMethod String      @default("cash")
+  note          String?
+  totalCents    Int
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  tenant Tenant      @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  items  OrderItem[]
+
+  @@unique([tenantId, number])
+  @@index([tenantId, status, createdAt])
+}
+
+model OrderItem {
+  id             String @id @default(uuid())
+  tenantId       String
+  orderId        String
+  variantId      String
+  quantity       Int
+  unitPriceCents Int
+
+  order   Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  variant Variant @relation(fields: [variantId], references: [id])
+
+  @@index([orderId])
+  @@index([variantId])
+}
+
+model StockMovement {
+  id           String         @id @default(uuid())
+  tenantId     String
+  variantId    String
+  delta        Int
+  reason       MovementReason
+  balanceAfter Int
+  orderId      String?
+  note         String?
+  createdAt    DateTime       @default(now())
+
+  tenant  Tenant  @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  variant Variant @relation(fields: [variantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, createdAt])
+  @@index([variantId, createdAt])
+}
+
+model IdempotencyKey {
+  id          String   @id @default(uuid())
+  tenantId    String
+  key         String
+  requestHash String
+  orderId     String?
+  createdAt   DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, key])
+}
