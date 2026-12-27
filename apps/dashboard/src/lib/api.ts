@@ -24,6 +24,7 @@ export interface Session {
   name: string;
   shop: string;
   role: string;
+  demo?: boolean;
 }
 
 export const session = {
