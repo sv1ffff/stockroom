@@ -3,6 +3,7 @@
 import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { gql, session } from '@/lib/api';
+import { enterDemoShop } from '@/lib/demo';
 import { resetLiveClient } from '@/lib/live';
 
 export default function LoginPage() {
@@ -14,8 +15,22 @@ export default function LoginPage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (session.get()) router.replace('/dashboard/');
+    const current = session.get();
+    if (current && !current.demo) router.replace('/dashboard/');
   }, [router]);
+
+  const openDemo = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      await enterDemoShop();
+      router.replace('/dashboard/');
+    } catch (err) {
+      setError((err as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -71,7 +86,30 @@ export default function LoginPage() {
         </div>
 
         <div className="p-8 sm:p-10">
-          <h2 className="text-xl font-semibold">Sign in</h2>
+          <h2 className="text-xl font-semibold">Look around first</h2>
+          <p className="mt-1 text-sm text-muted">
+            Open the sample shop as a visitor. No account needed.
+          </p>
+
+          <button
+            type="button"
+            onClick={openDemo}
+            disabled={busy}
+            className="mt-5 h-11 w-full rounded-xl bg-accent text-sm font-medium text-white transition hover:bg-accent-soft disabled:opacity-60"
+          >
+            Open the demo shop
+          </button>
+          <p className="mt-2 text-[11px] leading-relaxed text-muted">
+            The demo shop is shared sample data and can be reset at any time.
+          </p>
+
+          <div className="mt-7 flex items-center gap-3 text-[11px] uppercase tracking-[0.18em] text-muted">
+            <span className="h-px flex-1 bg-line" />
+            or sign in
+            <span className="h-px flex-1 bg-line" />
+          </div>
+
+          <h2 className="mt-6 text-xl font-semibold">Sign in</h2>
           <p className="mt-1 text-sm text-muted">Use your shop account.</p>
 
           <form onSubmit={submit} className="mt-7 space-y-4">
