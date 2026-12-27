@@ -115,7 +115,22 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           </div>
         </header>
 
-        <main className="px-4 pb-28 pt-5 md:px-6 md:pb-10">{children}</main>
+        <main className="px-4 pb-28 pt-5 md:px-6 md:pb-10">
+          {current?.demo ? (
+            <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-line bg-panel px-4 py-3 text-xs text-muted">
+              <span className="rounded-full bg-accent/20 px-2 py-0.5 text-[11px] font-medium text-white">
+                Demo shop
+              </span>
+              <span>
+                You are looking at Nahas Lighting, the sample shop. The data is shared and can be reset.
+              </span>
+              <Link href="/login/" className="ml-auto text-white underline underline-offset-4">
+                Sign in
+              </Link>
+            </div>
+          ) : null}
+          {children}
+        </main>
       </div>
 
       {/* Mobile nav */}
